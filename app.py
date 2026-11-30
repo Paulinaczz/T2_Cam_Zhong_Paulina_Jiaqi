@@ -8,6 +8,7 @@ import json
 import os
 import pandas as pd
 import streamlit as st
+from ui_content import METRICAS, INDICADORES
 
 from src.pds.errors import PDSError
 from src.pds.model import load_model
@@ -65,7 +66,7 @@ try:
     model=artifact()
     database_ready()
 except PDSError as ex:
-    st.error(f"No se puede iniciar el prototipo: {ex}")
+    st.error(f"No se puede iniciar PDS-QA: {ex}")
     st.info("Consulta el README para instalar las versiones exactas y restaurar el archivo del modelo original.")
     st.stop()
 
@@ -88,23 +89,17 @@ pages={
 }
 with st.sidebar:
     st.markdown("### 🛡️ PDS · Calidad de software")
-    st.caption("PROTOTIPO DE TESIS · PI8")
     keys=list(pages)
     pos=keys.index(st.session_state.pagina) if st.session_state.pagina in keys else 0
     selected=st.radio("Navegación",keys,index=pos,format_func=lambda k: pages[k])
     if selected!=st.session_state.pagina:
         st.session_state.pagina=selected
         st.rerun()
-    st.divider()
-    st.success("Modelo local verificado")
-    st.markdown(f"**{model.manifest['algoritmo']} · {model.manifest['escenario']}**")
-    st.caption("21 métricas estáticas compatibles · clasificación binaria")
-    st.caption("Sin lectura automática de código fuente ni repositorios")
 
 page=st.session_state.pagina
 if page=="Inicio":
     heading("UI01 · VISIÓN GENERAL", "Predicción de defectos para QA",
-        "Clasificación y priorización de módulos mediante un modelo histórico de Machine Learning entrenado entre proyectos.")
+        "Analiza métricas de software para orientar la revisión y organizar las pruebas de QA.")
     st.info("**Objetivo:** orientar la revisión y las pruebas de QA. El sistema estima propensión a defectos; no demuestra la presencia de errores reales.")
     p1,p2,p3=st.columns(3)
     p1.metric("Algoritmo operativo",model.manifest.get("algoritmo","-"))
@@ -113,26 +108,8 @@ if page=="Inicio":
     st.subheader("Flujo de trabajo")
     st.markdown("**1.** Descargar plantilla o preparar un CSV con métricas compatibles.  \n**2.** Subir archivo y validar sus columnas.  \n**3.** Ejecutar inferencia y ordenar módulos para QA.  \n**4.** Exportar CSV y consultar evidencia en SQLite.")
     st.warning("**Interpretación responsable:** los scores de SVM son márgenes de decisión sin calibrar, NO probabilidades del 0–100 %. Una clasificación positiva no confirma que un módulo contenga defectos.")
-    c1,c2=st.columns(2)
-    with c1: st.download_button("⬇️ Descargar plantilla CSV",data=TEMPLATE_PATH.read_bytes(),file_name="plantilla_metricas_pds.csv",mime="text/csv",use_container_width=True)
-    with c2:
-        if st.button("Comenzar análisis →",type="primary",use_container_width=True):move("Carga")
-    with st.expander("Contexto del experimento científico y Observación O1"):
-        st.markdown("""
-        - **Algoritmo:** Support Vector Machine (SVM).
-        - **Balanceo:** ADASYN, aplicado durante entrenamiento.
-        - **Selección de características:** Mutual Information (SelectKBest).
-        - **Escenario:** E6_ADASYN_MI.
-        - **Métricas:** 21 métricas estáticas compatibles (NASA/PROMISE).
-        - **Observación O1 (PI13–PI14):** Se incorpora la comparación visible entre el ranking operativo por margen SVM, la estrategia experimental de probabilidad calibrada por LOC (densidad de riesgo) y la heurística de referencia ManualUp.
-        """)
-        st.write("Entrenado sobre la cohorte deduplicada de cinco proyectos históricos (CM1, JM1, KC1, KC2 y PC1) tras evaluación entre proyectos (CPDP).")
-        st.write("Evaluación histórica anterior de recetas fijas: E6 obtuvo F1 promedio **0.419**, frente a E7 con 0.415 (Wilcoxon bilateral p=0.4375).")
-        st.write("Resultados oficiales de OE3 en la nueva evaluación Nested LOPO: XGBoost obtuvo el mayor F1 macro (0.423066) y AP (0.380567); SVM obtuvo el mayor AUC-ROC (0.727687). E6 permanece como modelo operativo previamente validado; el candidato experimental nuevo se conserva separado.")
-        st.markdown("[Tabla oficial de OE3 y entorno de investigación](https://github.com/Paulinaczz/T2_Cam_Zhong_Paulina_Jiaqi/blob/v1.0-tesis/evidencias/pi15/oe3/RESULTADOS_OE3.md)")
-        st.write("En la evaluación de esfuerzo (Recall@20 % LOC), la estrategia calibrada/LOC promedió 29.09 % frente a 28.74 % de ManualUp (+0.36 p.p.), superando a ManualUp en 2 de 5 proyectos con intervalos bootstrap que incluyen el cero.")
-        st.write("Este resultado proviene de la validación entre proyectos y no equivale a una prueba independiente del artefacto final sobre un proyecto inédito.")
-        st.write("La procedencia documental y equivalencias de métricas continúan sujetas a verificación humana.")
+    if st.button("Comenzar análisis →", type="primary", use_container_width=True):
+        move("Carga")
 
 elif page=="Carga":
     heading("UI02 · CARGA DE DATOS", "Sube las métricas de tu proyecto",
@@ -162,6 +139,14 @@ elif page=="Carga":
         st.code(", ".join(model.manifest["columnas"]),language="text")
         st.write("Se permite **id_modulo** (opcional). Las columnas de etiquetas históricas `defects` y `problems` se ignoran si están presentes. Cualquier otra columna extra genera un error de esquema.")
         st.write("Las variaciones de mayúsculas y el alias documentado de `lOCodeAndComment` se normalizan. Las métricas deben conservar significados y unidades compatibles.")
+
+
+    with st.expander("Diccionario de métricas", expanded=False):
+        st.write("Consulta el significado de las 21 columnas requeridas. Un valor alto no garantiza defectos. Las medidas teóricas no son mediciones de errores ni de tiempo real.")
+        selected_metric = st.selectbox("Métrica a consultar", ["Todas las métricas"] + [item[0] for item in METRICAS])
+        glossary_rows = [item for item in METRICAS if selected_metric == "Todas las métricas" or item[0] == selected_metric]
+        st.table(pd.DataFrame(glossary_rows, columns=["Métrica", "Significado", "Interpretación"]).set_index("Métrica"))
+        st.caption("Los nombres conservan el esquema del modelo. No intercambies loc y lOCode ni cambies las unidades de origen.")
 
 elif page=="Validación":
     heading("UI03 · VALIDACIÓN", "Comprobación de compatibilidad",
@@ -196,8 +181,8 @@ elif page=="Validación":
                 move("Resultados")
 
 elif page=="Resultados":
-    heading("UI04 · RESULTADOS", "Priorización de módulos y comparación de estrategias",
-        "Consulta el ranking operativo del modelo E6 y la comparación con la estrategia de esfuerzo (Observación O1).")
+    heading("UI04 · RESULTADOS", "Priorización de módulos",
+        "Identifica los módulos que requieren mayor atención y compara diferentes criterios para organizar su revisión")
     current=st.session_state.resultado
     if current is None:
         st.info("Primero valida un CSV y ejecuta la predicción en la pantalla anterior.")
@@ -210,11 +195,12 @@ elif page=="Resultados":
             st.session_state.comparacion=comparison
 
         tab_operativo, tab_comparativo = st.tabs([
-            "🟢 Ranking Operativo (Margen SVM E6)",
-            "🔬 Comparación de Estrategias (Observación O1)"
+            "Ranking del modelo",
+            "Comparar estrategias"
         ])
 
         with tab_operativo:
+            st.write("Este ranking ordena los módulos según el score generado por el modelo SVM. Los módulos ubicados al inicio pueden recibir mayor prioridad de revisión.")
             summary_cards(results)
             st.caption(f"Ejecución: {execution_id}")
             st.warning("El margen SVM (score_riesgo) puede ser negativo o positivo. No es una probabilidad porcentual. La categoría 'potencialmente defectuoso' es una predicción orientativa, no un defecto confirmado.")
@@ -232,22 +218,23 @@ elif page=="Resultados":
             if st.button("Ver trazabilidad de ejecución"):move("Historial")
 
         with tab_comparativo:
-            st.subheader("Comparación de Criterios de Priorización para QA")
-            st.markdown("""
-            En atención a la **Observación O1**, esta vista contrasta tres criterios de priorización:
-            1. **🟢 Prioridad Operativa (Margen SVM E6):** Ordena de mayor a menor margen de decisión $m$. Prioriza módulos con mayor evidencia estadística según el modelo base, sin ponderar su tamaño en código.
-            2. **🔬 Prioridad Experimental (Probabilidad Calibrada / LOC):** Pondera la probabilidad de defecto calibrada mediante escalado de Platt $\\widehat{P}$ entre las líneas de código $\\text{LOC}$ (densidad de riesgo). Busca maximizar defectos encontrados por línea inspeccionada.
-            3. **📏 Prioridad de Referencia (ManualUp):** Ordena de menor a mayor $\\text{LOC}$ (módulos más pequeños primero). Heurística de referencia estándar en la literatura de esfuerzo-conciencia (*effort-aware*).
-            """)
-
-            st.info("""
-            **Marco Metodológico y Conclusiones del Experimento Científico:**
-            - En la evaluación entre proyectos (CPDP) con cinco proyectos (CM1, JM1, KC1, KC2, PC1), la estrategia ML calibrada/LOC, en un análisis exploratorio, alcanzó un **Recall@20 % LOC promedio de 29.09 %** frente a **28.74 % de ManualUp** (+0.36 p.p.).
-            - La estrategia ML superó a ManualUp en **2 de los 5 proyectos** (CM1 y JM1), mientras que ManualUp fue superior en los otros 3.
-            - Los cinco intervalos bootstrap del 95 % por proyecto publicados incluyen el cero, por lo que **no existe evidencia estadística para afirmar superioridad consistente del ML sobre ManualUp**.
-            - El 29.09 % procede de calibradores ajustados exclusivamente con los proyectos fuente de cada pliegue. No valida el calibrador operativo único, ajustado sobre los márgenes históricos OOF.
-            - El ranking operativo conserva el margen SVM de E6 previamente validado. La comparación calibrada/LOC es una herramienta analítica experimental.
-            """)
+            st.subheader("Tres criterios para organizar la revisión")
+            st.write("Existen diferentes maneras de decidir qué módulos revisar primero. Esta sección permite comparar el orden propuesto por el modelo predictivo con alternativas que consideran el tamaño del código.")
+            strategy_columns = st.columns(3)
+            with strategy_columns[0]:
+                st.markdown("**1. Prioridad según el modelo SVM**")
+                st.write("Ordena los módulos según el score de riesgo producido por el modelo. Los primeros son los que el modelo considera prioritarios para revisión.")
+            with strategy_columns[1]:
+                st.markdown("**2. Prioridad considerando riesgo y tamaño**")
+                st.write("Relaciona una probabilidad calibrada de defecto con las líneas de código del módulo. Permite explorar la priorización considerando el tamaño aproximado del trabajo de inspección.")
+                st.caption("Estrategia exploratoria: no se ha demostrado un beneficio consistente frente a ManualUp.")
+            with strategy_columns[2]:
+                st.markdown("**3. Prioridad por tamaño (ManualUp)**")
+                st.write("Ordena los módulos desde el más pequeño hasta el más grande, utilizando sus líneas de código. Sirve como criterio de referencia para comparar las otras estrategias.")
+            st.info("La comparación permite observar cómo cambia el orden de inspección dependiendo del criterio utilizado. Ninguna estrategia garantiza que un módulo contenga defectos.")
+            with st.expander("¿Qué significan estos indicadores?", expanded=False):
+                for indicator, definition in INDICADORES.items():
+                    st.markdown(f"**{indicator}:** {definition}")
 
             if comparison is not None:
                 total_loc = int(comparison["loc"].sum())
@@ -262,8 +249,8 @@ elif page=="Resultados":
                     "prioridad_operativa_svm": st.column_config.NumberColumn("Prio. SVM (Operativa)", help="Orden por margen SVM"),
                     "prioridad_experimental_calibrada_loc": st.column_config.NumberColumn("Prio. Prob/LOC (Experimental)", help="Orden por densidad de riesgo"),
                     "prioridad_referencia_manualup": st.column_config.NumberColumn("Prio. ManualUp (Referencia)", help="Orden por menor LOC"),
-                    "score_riesgo": st.column_config.NumberColumn("Margen SVM", format="%.3f"),
-                    "probabilidad_calibrada": st.column_config.NumberColumn("P(Defecto) Calibrada", format="%.3f"),
+                    "score_riesgo_svm": st.column_config.NumberColumn("Margen SVM (no es probabilidad)", format="%.3f"),
+                    "probabilidad_calibrada": st.column_config.NumberColumn("Probabilidad calibrada (estimada)", format="%.3f"),
                     "densidad_riesgo_loc": st.column_config.NumberColumn("Densidad (P/LOC)", format="%.6f"),
                     "loc": st.column_config.NumberColumn("LOC", format="%d")
                 }
@@ -311,13 +298,13 @@ elif page=="Ayuda":
         st.write("No. Esta primera versión solo acepta un archivo CSV con métricas extraídas previamente. La extracción automática de código está fuera del alcance actual.")
     with st.expander("¿Qué significa score_riesgo?"):
         st.write("Es el margen de decisión no calibrado de SVM. Es útil para establecer un orden relativo entre módulos bajo este pipeline, pero no debe presentarse como probabilidad porcentual.")
-    with st.expander("¿En qué se diferencian el Margen SVM, la Probabilidad Calibrada/LOC y ManualUp (Observación O1)?"):
-        st.markdown("""
-        - **Margen SVM (Operativo):** Es la distancia con signo del módulo al hiperplano de decisión aprendido por SVM. No toma en cuenta el tamaño del módulo (LOC) ni está acotado en [0, 1].
-        - **Probabilidad Calibrada / LOC (Experimental):** Transforma el margen a una probabilidad mediante regresión logística (escalado de Platt) y la divide por las líneas de código (LOC). Representa la expectativa de defectos por unidad de esfuerzo de inspección.
-        - **ManualUp (Referencia):** Heurística ingenieril simple que prioriza los módulos más pequeños (menor LOC primero). Permite revisar más módulos dentro de un presupuesto fijo de líneas de código.
-        - **Evidencia empírica de la tesis:** En el experimento científico, la estrategia calibrada/LOC obtuvo un Recall@20 % LOC de 29.09 % frente a 28.74 % de ManualUp (+0.36 p.p.), superando a ManualUp en 2 de 5 proyectos. Al incluir el cero los intervalos bootstrap, no se concluye superioridad del modelo sobre la heurística de líneas de código.
-        """)
+    with st.expander("Información técnica y limitaciones", expanded=False):
+        st.write("E6 permanece como modelo operativo previamente validado. No garantiza superioridad frente a otros clasificadores o criterios de revisión.")
+        st.write("Evaluación histórica anterior de recetas fijas: E6 obtuvo F1 promedio 0.419, frente a E7 con 0.415 (Wilcoxon bilateral p=0.4375).")
+        st.write("Resultados oficiales de OE3: XGBoost obtuvo el mayor F1 macro (0.423066) y AP (0.380567); SVM obtuvo el mayor AUC-ROC (0.727687). Estos resultados pertenecen a una evaluación entre proyectos, no al CSV cargado.")
+        st.info("En un análisis exploratorio, la estrategia ML superó a ManualUp en **2 de los 5 proyectos** (CM1 y JM1). Recall@20 % LOC fue 29.09 % frente a 28.74 %. Los cinco intervalos bootstrap por proyecto incluyen el cero: no hay evidencia de superioridad consistente.")
+        st.write("El resultado experimental utiliza calibradores de los proyectos fuente de cada pliegue. No valida el calibrador operativo único, ajustado sobre márgenes históricos OOF.")
+        st.markdown("[Documentación de resultados y límites](https://github.com/Paulinaczz/T2_Cam_Zhong_Paulina_Jiaqi/blob/v1.0.1-tesis/docs/METODOLOGIA_Y_LIMITES.md)")
     with st.expander("¿Qué debo revisar si mi CSV es rechazado?"):
         st.write("Verifica que haya 21 métricas numéricas compatibles, encabezados correctos, sin columnas extra (excepto id_modulo, defects o problems) y sin identificadores duplicados.")
     with st.expander("¿Cuál es el alcance de la evaluación científica?"):

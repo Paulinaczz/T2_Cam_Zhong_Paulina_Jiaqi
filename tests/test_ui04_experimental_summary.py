@@ -5,7 +5,8 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 from src.pds.model import load_model
-from src.pds.service import prepare_csv
+from src.pds.service import prepare_csv, run_strategy_comparison
+from pandas.testing import assert_frame_equal
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,9 +38,20 @@ def test_ui04_favorable_projects_match_experimental_csv(tmp_path, monkeypatch):
     assert not app.exception
     assert not app.error
 
+    assert [tab.label for tab in app.tabs] == ["Ranking del modelo", "Comparar estrategias"]
+    operational_text = "\n".join(str(element.value) for element in app.markdown)
+    assert "Observación O1" not in operational_text
+    assert "Marco Metodológico" not in operational_text
+    expected_comparison = run_strategy_comparison(app.session_state["entrada"], model)
+    assert_frame_equal(app.session_state["comparacion"], expected_comparison, check_exact=True)
+    assert "¿Qué significan estos indicadores?" in [element.label for element in app.expander]
+    app.sidebar.radio[0].set_value("Ayuda").run()
+    assert not app.exception and not app.error
+    assert "Información técnica y limitaciones" in [element.label for element in app.expander]
     messages = "\n".join(str(element.value) for element in app.info)
+
     match = re.search(
-        r"La estrategia ML superó a ManualUp en \*\*(\d+) de los (\d+) proyectos\*\*\s*\(([^)]+)\)",
+        r"[Ll]a estrategia ML superó a ManualUp en \*\*(\d+) de los (\d+) proyectos\*\*\s*\(([^)]+)\)",
         messages,
     )
     assert match, messages
@@ -49,8 +61,9 @@ def test_ui04_favorable_projects_match_experimental_csv(tmp_path, monkeypatch):
 
 
     assert "análisis exploratorio" in messages
-    assert "proyectos fuente de cada pliegue" in messages
-    assert "No valida el calibrador operativo único" in messages
+    help_text = "\n".join(str(element.value) for element in app.markdown)
+    assert "proyectos fuente de cada pliegue" in help_text
+    assert "No valida el calibrador operativo único" in help_text
     assert "[-4.90" not in messages and "+4.84]" not in messages
 
 
@@ -60,7 +73,24 @@ def test_ui01_current_oe3_and_historical_e6_are_identified(tmp_path, monkeypatch
     app.run()
     assert not app.exception
     assert not app.error
+    assert not app.get("download_button")
+    assert "Contexto del experimento científico y Observación O1" not in [item.label for item in app.expander]
+    sidebar_text = str(app.sidebar)
+    for removed in ("PROTOTIPO DE TESIS", "Modelo local verificado", "21 métricas estáticas compatibles", "Sin lectura automática"):
+        assert removed not in sidebar_text
+    next(button for button in app.button if "Comenzar análisis" in button.label).click().run()
+    assert app.session_state["pagina"] == "Carga"
+    assert [item.label for item in app.get("download_button")] == ["Descargar plantilla vacía", "Descargar CSV de ejemplo"]
+    dictionary = next(item for item in app.expander if item.label == "Diccionario de métricas")
+    assert not dictionary.proto.expanded
+    expected_columns = load_model(ROOT / "artifacts/models").manifest["columnas"]
+    assert app.table[0].value.index.tolist() == expected_columns
+    next(item for item in app.selectbox if item.label == "Métrica a consultar").set_value("loc").run()
+    assert app.table[0].value.index.tolist() == ["loc"]
+    app.sidebar.radio[0].set_value("Ayuda").run()
+    assert not app.exception and not app.error
     text = "\n".join(str(element.value) for element in app.markdown)
+
     assert "Evaluación histórica anterior de recetas fijas" in text
     assert "E6 permanece como modelo operativo previamente validado" in text
     assert "Resultados oficiales de OE3" in text

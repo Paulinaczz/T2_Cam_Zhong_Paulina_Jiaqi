@@ -1,0 +1,73 @@
+{
+  "alcance": "Validación del árbol local con cambios de presentación sin publicar",
+  "base_git": "a0caa8923b6979ec6bddfd4bb7ad1a0ff4f6ebba",
+  "pytest": {
+    "comando": "python -m pytest -q tests -p no:cacheprovider",
+    "aprobadas": 23,
+    "fallidas": 0,
+    "omitidas": 0,
+    "segundos": 6.88
+  },
+  "diff_check": "correcto",
+  "antes_despues": {
+    "filas": 18,
+    "metricas": 21,
+    "clases_scores_rankings_identicos": true,
+    "exportaciones_identicas_byte_a_byte": true,
+    "core_y_artefactos_intactos": true,
+    "pruebas_adaptadas_con_autorizacion": [
+      "tests/test_ui04_experimental_summary.py"
+    ],
+    "sha256_csv_operativo": "0086ba056d2b07e61c74c2d81e050d51f2534354a2768020db236bc75d354ea0",
+    "sha256_csv_comparativo": "800f7120693cb0b1d5c6d5a01502a2892044c6de295d9aa1775721157031f165"
+  },
+  "validacion_funcional": {
+    "commit_validado": "a0caa8923b6979ec6bddfd4bb7ad1a0ff4f6ebba",
+    "modulos": 18,
+    "metricas": 21,
+    "rankings": 3,
+    "exportaciones": [
+      {
+        "decimales": 8,
+        "filas": 18,
+        "formato_exacto": true,
+        "campos_discretos_exactos": true
+      },
+      {
+        "decimales": 6,
+        "filas": 18,
+        "formato_exacto": true,
+        "campos_discretos_exactos": true
+      }
+    ],
+    "sqlite": {
+      "estado": "COMPLETADA",
+      "predicciones": 18,
+      "uuid_valido": true,
+      "hashes_validos": true,
+      "conexiones_cerradas": 4,
+      "directorio_temporal_eliminado": true
+    },
+    "sha256": {
+      "modelo_predictivo_pds.joblib": "5a420bc52058979620cd2b86cbca01536e17be931056327ed715256719c8023f",
+      "calibrador_probabilidad_e6.joblib": "a15aab94b20b2826f0ffd07e13a23bd36600743d26ec8657196b3f16f6884d19"
+    },
+    "salidas_experimentales_verificadas": 30
+  },
+  "revision_visual_real": [
+    "UI01: menú limpio, sin descarga ni desplegable académico, botón a ancho completo",
+    "UI02: ambas descargas, diccionario cerrado inicialmente, tabla con texto ajustado y selector"
+  ],
+  "interfaz_probada_con_AppTest": [
+    "UI01 a UI02 con botón Comenzar análisis",
+    "Diccionario completo y filtro loc",
+    "UI03 a UI04 con inferencia real y SQLite aislada",
+    "Dos pestañas y comparación exacta frente al servicio",
+    "UI06 conserva distinción histórica y resultados oficiales"
+  ],
+  "incidencias_resueltas": [
+    "Las dos pruebas de textos se adaptaron con autorización expresa. No se modificaron otras pruebas.",
+    "El primer pytest desde la raíz recorrió dependencias temporales y dio 19 errores de colección. La suite completa se ejecutó indicando tests/."
+  ],
+  "sin_commit_push_release": true
+}
