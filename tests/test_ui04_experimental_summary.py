@@ -1,5 +1,3 @@
-import csv
-import re
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -12,21 +10,7 @@ from pandas.testing import assert_frame_equal
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_ui04_favorable_projects_match_experimental_csv(tmp_path, monkeypatch):
-    source = (
-        ROOT
-        / "research/experimentos/estrategia_esfuerzo/principal_deduplicada"
-        / "diferencias_20pct_LOC_por_proyecto.csv"
-    )
-    with source.open(encoding="utf-8-sig", newline="") as stream:
-        rows = list(csv.DictReader(stream))
-    expected = {
-        row["proyecto"]
-        for row in rows
-        if float(row["delta_ML_calibrado_por_LOC_menos_ManualUp"]) > 0
-    }
-    assert expected
-
+def test_ui04_comparison_and_user_guidance(tmp_path, monkeypatch):
     monkeypatch.setenv("PDS_DB_PATH", str(tmp_path / "ui04.sqlite3"))
     model = load_model(ROOT / "artifacts/models")
     sample = ROOT / "data/sample/ejemplo_carga.csv"
@@ -47,27 +31,12 @@ def test_ui04_favorable_projects_match_experimental_csv(tmp_path, monkeypatch):
     assert "¿Qué significan estos indicadores?" in [element.label for element in app.expander]
     app.sidebar.radio[0].set_value("Ayuda").run()
     assert not app.exception and not app.error
-    assert "Información técnica y limitaciones" in [element.label for element in app.expander]
-    messages = "\n".join(str(element.value) for element in app.info)
-
-    match = re.search(
-        r"[Ll]a estrategia ML superó a ManualUp en \*\*(\d+) de los (\d+) proyectos\*\*\s*\(([^)]+)\)",
-        messages,
-    )
-    assert match, messages
-    displayed_projects = set(re.findall(r"[A-Z]+\d+", match.group(3)))
-    assert (int(match.group(1)), int(match.group(2))) == (len(expected), len(rows))
-    assert displayed_projects == expected
+    assert_user_guidance(app)
+    assert app.session_state["resultado"][0]
+    assert_frame_equal(app.session_state["comparacion"], expected_comparison, check_exact=True)
 
 
-    assert "análisis exploratorio" in messages
-    help_text = "\n".join(str(element.value) for element in app.markdown)
-    assert "proyectos fuente de cada pliegue" in help_text
-    assert "No valida el calibrador operativo único" in help_text
-    assert "[-4.90" not in messages and "+4.84]" not in messages
-
-
-def test_ui01_current_oe3_and_historical_e6_are_identified(tmp_path, monkeypatch):
+def test_ui01_upload_dictionary_and_user_guidance(tmp_path, monkeypatch):
     monkeypatch.setenv("PDS_DB_PATH", str(tmp_path / "inicio.sqlite3"))
     app = AppTest.from_file(str(ROOT / "app.py"))
     app.run()
@@ -89,19 +58,26 @@ def test_ui01_current_oe3_and_historical_e6_are_identified(tmp_path, monkeypatch
     assert app.table[0].value.index.tolist() == ["loc"]
     app.sidebar.radio[0].set_value("Ayuda").run()
     assert not app.exception and not app.error
-    text = "\n".join(str(element.value) for element in app.markdown)
+    assert_user_guidance(app)
 
-    assert "Evaluación histórica anterior de recetas fijas" in text
-    assert "E6 permanece como modelo operativo previamente validado" in text
-    assert "Resultados oficiales de OE3" in text
-    path = ROOT / "evidencias/pi15/oe3/ejecucion_completa/resumen_algoritmos_externos.csv"
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        rows = list(csv.DictReader(stream))
-    best_f1 = max(rows, key=lambda row: float(row["f1_macro_externo"]))
-    best_ap = max(rows, key=lambda row: float(row["ap_macro_externo"]))
-    best_auc = max(rows, key=lambda row: float(row["auc_macro_externo"]))
-    assert best_f1["algoritmo"] == best_ap["algoritmo"] == "XGBoost"
-    assert best_auc["algoritmo"] == "SVM"
-    for row, key in ((best_f1, "f1_macro_externo"), (best_ap, "ap_macro_externo"),
-                     (best_auc, "auc_macro_externo")):
-        assert f'{float(row[key]):.6f}' in text
+
+def assert_user_guidance(app):
+    text = "\n".join(str(element.value) for element in app.markdown)
+    text += "\n" + "\n".join(str(element.value) for element in app.info)
+    labels = [element.label for element in app.expander]
+    assert "Información importante" in [element.value for element in app.subheader]
+    for paragraph in (
+        "PDS-QA utiliza Machine Learning para estimar qué módulos podrían contener defectos.",
+        "Las predicciones sirven como apoyo para organizar la revisión del software, pero no confirman errores ni garantizan que un criterio de priorización sea siempre mejor.",
+        "Los resultados deben interpretarse como recomendaciones y verificarse mediante pruebas de software.",
+    ):
+        assert paragraph in text
+    assert "Información técnica y limitaciones" not in labels
+    assert "¿Cuál es el alcance de la evaluación científica?" not in labels
+    for obsolete in ("Wilcoxon", "bootstrap", "F1", "AUC", "OE3", "E6 obtuvo", "E7", "29.09", "p=", "Observación O1", "Documentación de resultados y límites", "github.com"):
+        assert obsolete not in text
+    assert "¿Qué debo revisar si mi CSV es rechazado?" in labels
+    assert "¿Necesito subir código Java o un repositorio GitHub?" in labels
+    assert "¿Qué significa score_riesgo?" in labels
+    assert "21 métricas numéricas compatibles" in text
+    assert "no debe presentarse como probabilidad porcentual" in text

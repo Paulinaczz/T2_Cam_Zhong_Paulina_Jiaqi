@@ -298,15 +298,10 @@ elif page=="Ayuda":
         st.write("No. Esta primera versión solo acepta un archivo CSV con métricas extraídas previamente. La extracción automática de código está fuera del alcance actual.")
     with st.expander("¿Qué significa score_riesgo?"):
         st.write("Es el margen de decisión no calibrado de SVM. Es útil para establecer un orden relativo entre módulos bajo este pipeline, pero no debe presentarse como probabilidad porcentual.")
-    with st.expander("Información técnica y limitaciones", expanded=False):
-        st.write("E6 permanece como modelo operativo previamente validado. No garantiza superioridad frente a otros clasificadores o criterios de revisión.")
-        st.write("Evaluación histórica anterior de recetas fijas: E6 obtuvo F1 promedio 0.419, frente a E7 con 0.415 (Wilcoxon bilateral p=0.4375).")
-        st.write("Resultados oficiales de OE3: XGBoost obtuvo el mayor F1 macro (0.423066) y AP (0.380567); SVM obtuvo el mayor AUC-ROC (0.727687). Estos resultados pertenecen a una evaluación entre proyectos, no al CSV cargado.")
-        st.info("En un análisis exploratorio, la estrategia ML superó a ManualUp en **2 de los 5 proyectos** (CM1 y JM1). Recall@20 % LOC fue 29.09 % frente a 28.74 %. Los cinco intervalos bootstrap por proyecto incluyen el cero: no hay evidencia de superioridad consistente.")
-        st.write("El resultado experimental utiliza calibradores de los proyectos fuente de cada pliegue. No valida el calibrador operativo único, ajustado sobre márgenes históricos OOF.")
-        st.markdown("[Documentación de resultados y límites](https://github.com/Paulinaczz/T2_Cam_Zhong_Paulina_Jiaqi/blob/v1.0.1-tesis/docs/METODOLOGIA_Y_LIMITES.md)")
+    st.subheader("Información importante")
+    st.write("PDS-QA utiliza Machine Learning para estimar qué módulos podrían contener defectos.")
+    st.write("Las predicciones sirven como apoyo para organizar la revisión del software, pero no confirman errores ni garantizan que un criterio de priorización sea siempre mejor.")
+    st.write("Los resultados deben interpretarse como recomendaciones y verificarse mediante pruebas de software.")
     with st.expander("¿Qué debo revisar si mi CSV es rechazado?"):
         st.write("Verifica que haya 21 métricas numéricas compatibles, encabezados correctos, sin columnas extra (excepto id_modulo, defects o problems) y sin identificadores duplicados.")
-    with st.expander("¿Cuál es el alcance de la evaluación científica?"):
-        st.write("Los resultados proceden de validación entre cinco proyectos NASA/PROMISE. No garantizan generalización a cualquier proyecto. La evidencia histórica mostró variación por dataset y priorización que no superó consistentemente a LOC.")
     st.caption(f"Modelo: {model.manifest.get('protocolo')} · SHA-256: {model.sha256}")
